@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Buddy 3D - English Tutor</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js y cargador de modelos GLTF/GLB -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    body { margin: 0; overflow: hidden; background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%); font-family: system-ui, -apple-system, sans-serif; }
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+    .glass { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1.05); box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .recording { animation: pulse-ring 1.5s infinite; background-color: #ef4444 !important; }
+  </style>
+</head>
+<body class="text-white select-none">
+
+  <!-- Lienzo 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Barra superior -->
+  <header class="fixed top-0 inset-x-0 z-10 p-4 flex justify-between items-center">
+    <div class="glass px-3 py-1.5 rounded-full flex items-center gap-2">
+      <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+      <span id="status-text" class="text-xs font-medium text-slate-200">Listo para hablar</span>
+    </div>
+
+    <div class="flex gap-2">
+      <select id="personality-select" class="glass text-xs text-slate-200 px-3 py-1.5 rounded-full outline-none">
+        <option value="funny">Modo: Divertido (Tipo video)</option>
+        <option value="chill">Modo: Amigable y paciente</option>
+        <option value="strict">Modo: Coach exigente</option>
+      </select>
+      <button id="btn-config" class="glass p-2 rounded-full text-slate-200 hover:bg-slate-800" title="Configurar API Key">
+        ⚙️
+      </button>
+    </div>
+  </header>
+
+  <!-- Modal API Key -->
+  <div id="api-modal" class="fixed inset-0 z-30 bg-black/80 flex items-center justify-center p-4 hidden">
+    <div class="glass max-w-sm w-full p-6 rounded-2xl space-y-4">
+      <h2 class="text-lg font-bold">Configurar Gemini API</h2>
+      <p class="text-xs text-slate-300">Pega tu clave de Google AI Studio. Se guardará localmente en tu navegador..</p>
+      <input id="api-key-input" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm outline-none focus:border-indigo-500" />
+      <div class="flex justify-end gap-2">
+        <button id="btn-close-modal" class="px-4 py-2 text-xs rounded-xl bg-slate-800">Cancelar</button>
+        <button id="btn-save-key" class="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-500">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel inferior de conversación y controles -->
+  <main class="fixed bottom-0 inset-x-0 z-10 p-4 pb-6 flex flex-col items-center gap-3 max-w-lg mx-auto">
+    
+    <!-- Globo de diálogo del Tutor -->
+    <div id="tutor-bubble" class="glass w-full p-4 rounded-2xl shadow-xl transition-all">
+      <div class="flex justify-between items-start gap-2">
+        <p id="tutor-text" class="text-sm sm:text-base font-medium leading-relaxed text-slate-100">
+          Hey! Tap the microphone and tell me: What did you do yesterday?
+        </p>
+        <button id="btn-replay" class="text-slate-400 hover:text-white text-lg shrink-0" title="Repetir audio">🔊</button>
+      </div>
+      <!-- Corrección gramatical destacada (aparece si hubo error) -->
+      <div id="correction-box" class="hidden mt-2 pt-2 border-t border-slate-700/70 text-xs text-amber-300"></div>
+    </div>
+
+    <!-- Lo que tú dijiste -->
+    <div id="user-transcript" class="text-xs text-slate-400 italic min-h-[18px] text-center px-2"></div>
+
+    <!-- Controles principales -->
+    <div class="flex items-center gap-4 mt-1">
+      <button id="btn-mic" class="w-16 h-16 rounded-full bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center text-2xl shadow-lg shadow-indigo-500/30 transition-transform active:scale-95">
+        🎙️
+      </button>
+    </div>
+    <span class="text-[11px] text-slate-400">Toca el micrófono para hablar en inglés</span>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

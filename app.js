@@ -27,11 +27,11 @@ const apiModal = document.getElementById('api-modal');
 const apiKeyInput = document.getElementById('api-key-input');
 const personalitySelect = document.getElementById('personality-select');
 
-if (apiKey) apiKeyInput.value = apiKey;
+if (apiKey && apiKeyInput) apiKeyInput.value = apiKey;
 
 function setStatus(text, colorClass = 'bg-emerald-400') {
-  statusText.textContent = text;
-  statusDot.className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+  if (statusText) statusText.textContent = text;
+  if (statusDot) statusDot.className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
 }
 
 // ==========================================
@@ -46,7 +46,7 @@ camera.position.set(0, 1.35, 3.3);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-container.appendChild(renderer.domElement);
+if (container) container.appendChild(renderer.domElement);
 
 // Iluminación
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
@@ -188,7 +188,12 @@ window.addEventListener('resize', () => {
 // 3. VOZ BILINGÜE (ESPAÑOL + INGLÉS EN CADENA)
 // ==========================================
 function speakSegments(segments) {
-  if (!('speechSynthesis' in window) || !segments.length) return;
+  if (!('speechSynthesis' in window) || !segments.length) {
+    isSpeaking = false;
+    setStatus('Tu turno (toca el micrófono)', 'bg-emerald-400');
+    return;
+  }
+
   window.speechSynthesis.cancel();
   lastTutorSegments = segments;
 
@@ -212,7 +217,7 @@ function speakSegments(segments) {
     const isSpanish = seg.lang === 'es';
     utterance.lang = isSpanish ? 'es-ES' : 'en-US';
     utterance.rate = isSpanish ? 1.05 : 0.94;
-    utterance.pitch = personalitySelect.value === 'funny' ? 1.12 : 1.0;
+    utterance.pitch = personalitySelect && personalitySelect.value === 'funny' ? 1.12 : 1.0;
 
     if (isSpanish && esVoice) utterance.voice = esVoice;
     if (!isSpanish && enVoice) utterance.voice = enVoice;
@@ -231,7 +236,6 @@ function speakSegments(segments) {
 }
 
 function parseBilingualSegments(rawText) {
-  // Extrae bloques [ES] ... y [EN] ...
   const regex = /\[(ES|EN)\]\s*([^\[]+)/gi;
   const segments = [];
   let match;
@@ -242,7 +246,6 @@ function parseBilingualSegments(rawText) {
     if (text) segments.push({ lang, text });
   }
 
-  // Si el modelo no usó etiquetas [ES]/[EN], lo lee en inglés por defecto
   if (segments.length === 0 && rawText.trim()) {
     segments.push({ lang: 'en', text: rawText.trim() });
   }
@@ -264,13 +267,13 @@ if (SpeechRecognition) {
 
   recognition.onstart = () => {
     isRecording = true;
-    btnMic.classList.add('recording');
+    if (btnMic) btnMic.classList.add('recording');
     setStatus('Te escucho (habla en inglés)...', 'bg-rose-500');
   };
 
   recognition.onresult = (event) => {
     const transcript = event.results[0][0].transcript;
-    userTranscriptEl.textContent = `Tú dijiste: "${transcript}"`;
+    if (userTranscriptEl) userTranscriptEl.textContent = `Tú dijiste: "${transcript}"`;
     sendToGemini(transcript);
   };
 
@@ -281,92 +284,93 @@ if (SpeechRecognition) {
 
   recognition.onend = () => {
     isRecording = false;
-    btnMic.classList.remove('recording');
+    if (btnMic) btnMic.classList.remove('recording');
     if (!isSpeaking) setStatus('Listo para hablar', 'bg-emerald-400');
   };
 } else {
   setStatus('Usa Chrome/Edge para micrófono', 'bg-amber-400');
 }
 
-btnMic.addEventListener('click', () => {
-  if (!apiKey) {
-    apiModal.classList.remove('hidden');
-    return;
-  }
-  if (!recognition) {
-    alert('Tu navegador no soporta reconocimiento de voz nativo. Prueba en Google Chrome o Safari.');
-    return;
-  }
-  if (isRecording) {
-    recognition.stop();
-  } else {
-    window.speechSynthesis.cancel();
-    recognition.start();
-  }
-});
+if (btnMic) {
+  btnMic.addEventListener('click', () => {
+    if (!apiKey) {
+      if (apiModal) apiModal.classList.remove('hidden');
+      return;
+    }
+    if (!recognition) {
+      alert('Tu navegador no soporta reconocimiento de voz nativo. Prueba en Google Chrome o Safari.');
+      return;
+    }
+    if (isRecording) {
+      recognition.stop();
+    } else {
+      window.speechSynthesis.cancel();
+      recognition.start();
+    }
+  });
+}
 
-btnReplay.addEventListener('click', () => {
-  if (lastTutorSegments.length) speakSegments(lastTutorSegments);
-});
+if (btnReplay) {
+  btnReplay.addEventListener('click', () => {
+    if (lastTutorSegments.length) speakSegments(lastTutorSegments);
+  });
+}
 
 // ==========================================
 // 5. CEREBRO PROFESOR BILINGÜE (GEMINI API)
 // ==========================================
 function getSystemPrompt() {
-  const mode = personalitySelect.value;
-  let tone = '';
+  const mode = personalitySelect ? personalitySelect.value : 'funny';
+  let tone = 'Eres un profesor de inglés breve, claro y amigable.';
 
   if (mode === 'funny') {
-    tone = 'Eres un profesor de inglés súper carismático, gracioso y expresivo (como el pájaro divertido de Duolingo/TikTok). Si el alumno comete un error, reacciona con humor y sorpresa, cuestiónalo en español ("¡Oye, alto ahí! Dijiste..."), dile cómo debe decirlo y pronunciarlo en inglés, y pídele que lo repita.';
+    tone = 'Eres un profesor de inglés gracioso, expresivo y motivador. Corrige con humor breve en español, da la frase natural en inglés y pide repetir.';
   } else if (mode === 'chill') {
-    tone = 'Eres un profesor de inglés paciente, cercano y motivador. Corrige con cariño en español, muestra la forma natural en inglés y hazle repetir.';
+    tone = 'Eres un profesor de inglés paciente y cercano. Corrige en español, muestra cómo decirlo en inglés y pide repetir.';
   } else {
-    tone = 'Eres un coach de inglés directo y exigente. Señala de inmediato qué sonó poco natural o incorrecto en español, da la versión correcta en inglés y pide que la repita.';
+    tone = 'Eres un coach de inglés directo. Corrige en español, da la frase correcta en inglés y pide repetir.';
   }
 
   return `${tone}
-
-REGLAS ESTRICTAS DE FORMATO:
-1. Empieza SIEMPRE con una emoción: [HAPPY], [LAUGH], [SURPRISED] o [THINKING].
-2. Divide TODO lo que vas a decir en voz alta usando etiquetas [ES] para español y [EN] para inglés, para que el sintetizador de voz cambie de idioma automáticamente.
-3. Sé breve y dinámico (máximo 3 frases cortas en total).
-4. Si hubo error o algo mejorable, agrega al final una línea "Tip: ..." con la pronunciación aproximada o regla clave.
-
-EJEMPLO SI EL ALUMNO DICE "Yesterday I go to work":
-[SURPRISED] [ES] ¡Alto ahí! Dijiste "I go", pero "yesterday" es ayer, va en pasado. Tienes que decirlo así: [EN] Yesterday, I went to work. [ES] A ver, repítelo tú.
-Tip: Pronuncia "went" (uent). Correcto: "Yesterday, I went to work."
-
-EJEMPLO SI EL ALUMNO RESPONDE BIEN:
-[HAPPY] [EN] Nice job! That sounded super natural. [ES] Ahora dime: [EN] What are you going to do tonight?`;
+Empieza con [HAPPY], [LAUGH], [SURPRISED] o [THINKING].
+Usa [ES] para español y [EN] para inglés.
+Máximo 2 frases cortas. Si hay error, añade al final "Tip: ..." en una línea corta.`;
 }
 
 const GEMINI_MODELS = [
-  'gemini-3.8-flash',
   'gemini-2.5-flash',
-
+  'gemini-2.5-flash-lite',
+  'gemini-3.8-flash'
 ];
 
 async function callGeminiWithFallback(contentsPayload) {
   let lastError = null;
 
   for (const model of GEMINI_MODELS) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             system_instruction: { parts: [{ text: getSystemPrompt() }] },
             contents: contentsPayload,
-            generationConfig: { temperature: 0.7, maxOutputTokens: 120 }
+            generationConfig: { temperature: 0.7, maxOutputTokens: 180 }
           })
         }
       );
 
+      clearTimeout(timeoutId);
       const data = await response.json();
+
       if (response.ok) {
-        return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (text.trim()) return text;
       }
 
       lastError = new Error(data.error?.message || `Error con ${model}`);
@@ -374,7 +378,10 @@ async function callGeminiWithFallback(contentsPayload) {
         throw lastError;
       }
     } catch (err) {
-      lastError = err;
+      clearTimeout(timeoutId);
+      lastError = err.name === 'AbortError'
+        ? new Error(`${model} tardó demasiado en responder`)
+        : err;
     }
   }
 
@@ -408,7 +415,6 @@ async function sendToGemini(userText) {
 
     let displaySpoken = spokenWithTags.replace(/\[(ES|EN)\]\s*/gi, '').trim();
 
-    // Evita que quede en "¡¿" o vacío si la respuesta se cortó
     if (displaySpoken.length < 4) {
       spokenWithTags = '[ES] ¡Inténtalo otra vez un poco más claro! [EN] Try saying that again.';
       displaySpoken = '¡Inténtalo otra vez un poco más claro! Try saying that again.';
@@ -419,13 +425,15 @@ async function sendToGemini(userText) {
       { role: 'model', parts: [{ text: rawReply }] }
     ].slice(-6);
 
-    tutorTextEl.textContent = displaySpoken;
+    if (tutorTextEl) tutorTextEl.textContent = displaySpoken;
 
-    if (tipPart) {
-      correctionBox.textContent = `💡 ${tipPart}`;
-      correctionBox.classList.remove('hidden');
-    } else {
-      correctionBox.classList.add('hidden');
+    if (correctionBox) {
+      if (tipPart) {
+        correctionBox.textContent = `💡 ${tipPart}`;
+        correctionBox.classList.remove('hidden');
+      } else {
+        correctionBox.classList.add('hidden');
+      }
     }
 
     const segments = parseBilingualSegments(spokenWithTags);
@@ -434,35 +442,41 @@ async function sendToGemini(userText) {
     console.error(err);
     currentEmotion = 'SURPRISED';
     setStatus('Servidor ocupado, intenta de nuevo', 'bg-amber-400');
-    tutorTextEl.textContent = `Oops! ${err.message}`;
+    if (tutorTextEl) tutorTextEl.textContent = `Oops! ${err.message}`;
   }
 }
 
 // ==========================================
 // 6. MODAL DE API KEY Y SALUDO INICIAL
 // ==========================================
-btnConfig.addEventListener('click', () => {
-  apiKeyInput.value = apiKey;
-  apiModal.classList.remove('hidden');
-});
+if (btnConfig) {
+  btnConfig.addEventListener('click', () => {
+    if (apiKeyInput) apiKeyInput.value = apiKey;
+    if (apiModal) apiModal.classList.remove('hidden');
+  });
+}
 
-btnCloseModal.addEventListener('click', () => {
-  apiModal.classList.add('hidden');
-});
+if (btnCloseModal) {
+  btnCloseModal.addEventListener('click', () => {
+    if (apiModal) apiModal.classList.add('hidden');
+  });
+}
 
-btnSaveKey.addEventListener('click', () => {
-  const val = apiKeyInput.value.trim();
-  if (!val) return;
-  apiKey = val;
-  localStorage.setItem(STORAGE_KEY, apiKey);
-  apiModal.classList.add('hidden');
-  conversationHistory = [];
-  setStatus('API Key guardada', 'bg-emerald-400');
+if (btnSaveKey) {
+  btnSaveKey.addEventListener('click', () => {
+    const val = apiKeyInput ? apiKeyInput.value.trim() : '';
+    if (!val) return;
+    apiKey = val;
+    localStorage.setItem(STORAGE_KEY, apiKey);
+    if (apiModal) apiModal.classList.add('hidden');
+    conversationHistory = [];
+    setStatus('API Key guardada', 'bg-emerald-400');
 
-  const welcome = '[ES] ¡Listo! Vamos a practicar. Cuéntame en inglés: [EN] What did you do yesterday?';
-  tutorTextEl.textContent = welcome.replace(/\[(ES|EN)\]\s*/gi, '');
-  speakSegments(parseBilingualSegments(welcome));
-});
+    const welcome = '[ES] ¡Listo! Vamos a practicar. Cuéntame en inglés: [EN] What did you do yesterday?';
+    if (tutorTextEl) tutorTextEl.textContent = welcome.replace(/\[(ES|EN)\]\s*/gi, '');
+    speakSegments(parseBilingualSegments(welcome));
+  });
+}
 
 window.addEventListener('DOMContentLoaded', () => {
   if (!apiKey) {

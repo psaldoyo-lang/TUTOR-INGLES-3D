@@ -340,15 +340,14 @@ Máximo 2 frases cortas. Si hay error, añade al final "Tip: ..." en una línea 
 const GEMINI_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
-  'gemini-3.8-flash'
-];
+  ];
 
 async function callGeminiWithFallback(contentsPayload) {
   let lastError = null;
 
   for (const model of GEMINI_MODELS) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
 
     try {
       const response = await fetch(

@@ -338,8 +338,8 @@ Máximo 2 frases cortas. Si hay error, añade al final "Tip: ..." en una línea 
 }
 
 const GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite',
+  
   ];
 
 async function callGeminiWithFallback(contentsPayload) {

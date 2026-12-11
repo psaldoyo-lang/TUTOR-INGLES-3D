@@ -436,7 +436,7 @@ async function sendToGemini(userText) {
     setStatus('Servidor ocupado, intenta de nuevo', 'bg-amber-400');
     tutorTextEl.textContent = `Oops! ${err.message}`;
   }
-}s
+}
 
 // ==========================================
 // 6. MODAL DE API KEY Y SALUDO INICIAL

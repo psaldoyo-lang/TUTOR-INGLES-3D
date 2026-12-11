@@ -359,7 +359,7 @@ async function callGeminiWithFallback(contentsPayload) {
           body: JSON.stringify({
             system_instruction: { parts: [{ text: getSystemPrompt() }] },
             contents: contentsPayload,
-            generationConfig: { temperature: 0.85, maxOutputTokens: 250 }
+            generationConfig: { temperature: 0.7, maxOutputTokens: 120 }
           })
         }
       );
@@ -388,25 +388,38 @@ async function sendToGemini(userText) {
   const updatedHistory = [
     ...conversationHistory,
     { role: 'user', parts: [{ text: userText }] }
-  ].slice(-10);
+  ].slice(-6);
 
   try {
-    const rawReply = (await callGeminiWithFallback(updatedHistory)) || '[HAPPY] [EN] Tell me more!';
+    const rawReply =
+      (await callGeminiWithFallback(updatedHistory)) ||
+      '[HAPPY] [ES] ¡Buen intento! Dime de nuevo: [EN] What did you do yesterday?';
+
     const tagMatch = rawReply.match(/^\[(HAPPY|LAUGH|SURPRISED|THINKING)\]\s*/i);
     currentEmotion = tagMatch ? tagMatch[1].toUpperCase() : 'HAPPY';
 
-    const cleanReply = rawReply.replace(/^\[(HAPPY|LAUGH|SURPRISED|THINKING)\]\s*/i, '').trim();
+    const cleanReply = rawReply
+      .replace(/^\[(HAPPY|LAUGH|SURPRISED|THINKING)\]\s*/i, '')
+      .trim();
+
     const parts = cleanReply.split(/\n?Tip:\s*/i);
-    const spokenWithTags = parts[0].trim();
+    let spokenWithTags = parts[0].trim();
     const tipPart = parts[1] ? parts[1].trim() : '';
+
+    let displaySpoken = spokenWithTags.replace(/\[(ES|EN)\]\s*/gi, '').trim();
+
+    // Evita que quede en "¡¿" o vacío si la respuesta se cortó
+    if (displaySpoken.length < 4) {
+      spokenWithTags = '[ES] ¡Inténtalo otra vez un poco más claro! [EN] Try saying that again.';
+      displaySpoken = '¡Inténtalo otra vez un poco más claro! Try saying that again.';
+    }
 
     conversationHistory = [
       ...updatedHistory,
       { role: 'model', parts: [{ text: rawReply }] }
-    ].slice(-10);
+    ].slice(-6);
 
-    // Mostrar en pantalla limpio (sin las etiquetas [ES]/[EN])
-    tutorTextEl.textContent = spokenWithTags.replace(/\[(ES|EN)\]\s*/gi, '');
+    tutorTextEl.textContent = displaySpoken;
 
     if (tipPart) {
       correctionBox.textContent = `💡 ${tipPart}`;
@@ -423,7 +436,7 @@ async function sendToGemini(userText) {
     setStatus('Servidor ocupado, intenta de nuevo', 'bg-amber-400');
     tutorTextEl.textContent = `Oops! ${err.message}`;
   }
-}
+}s
 
 // ==========================================
 // 6. MODAL DE API KEY Y SALUDO INICIAL
